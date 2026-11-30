@@ -296,19 +296,26 @@ UNKNOWN_PHRASES = ['Хм, сложный вопрос! 🤔 Давай лучш�
 MOOD_PHRASES = ["Держи позитив! 😄", "Лови заряд настроения! ⚡", "Специально для тебя: 🎁"]
 
 # ==============================
-# НЕЦЕЛЕВЫЕ ОТВЕТЫ, ЖАЛОБЫ И ПОХВАЛА
+# НЕЦЕЛЕВЫЕ ОТВЕТЫ И ЖАЛОБЫ
 # ==============================
 WORK_RESPONSE = 'Ого, ты хочешь к нам в команду? 🔥\n\nПо вопросам работы пиши сюда:\n👉 https://vk.com/write58971558'
 PARTNERSHIP_RESPONSE = 'Спасибо за предложение! 🤝\n\nПо вопросам сотрудничества и рекламы:\n👉 https://vk.com/write58971558'
 SPAM_RESPONSE = 'Ой, я бот и не разбираюсь в таких вопросах. 😅\n\nРеальные предложения — сюда:\n👉 https://vk.com/write58971558'
-PROBLEM_RESPONSE = 'Ой, кажется, у тебя проблема с заказом! 😔\nПрости нас, пожалуйста. Я — всего лишь бот, и мне сложно разобраться в такой ситуации.\n\nПожалуйста, напиши нашему менеджеру напрямую, он всё решит в два счета:\n👉 https://vk.com/write58971558\n\nОбещаем во всём разобраться! 🐔❤️'
+PROBLEM_RESPONSE = 'Мне очень жаль, что так произошло! 😔\nЯ — автоматический помощник и не могу исправить ситуацию, но я уже передал твое сообщение менеджеру.\n\nПожалуйста, напиши ему напрямую (он ответит быстрее всего):\n👉 https://vk.com/write58971558\n\nОбещаем во всём разобраться и загладить вину! 🐔❤️'
+AGREEMENT_RESPONSE = 'Отлично! 🙌 Я передал ваше согласие менеджеру. Ожидайте, он скоро свяжется с вами и всё подтвердит. Спасибо за понимание! 🐔❤️'
 
 WORK_KEYWORDS = ['вакан', 'устро', 'резюме', 'трудоустро', 'зарплат', 'подработ', 'повар', 'курьер', 'ищу работу']
 PARTNERSHIP_KEYWORDS = ['сотруднич', 'партнер', 'партнёр', 'реклам', 'предложени', 'бартер', 'инвестиц', 'коллаб', 'продвижени', 'пиар']
 SPAM_KEYWORDS = ['крипт', 'биткоин', 'заработок', 'пассивный доход', 'трейдинг', 'казино', 'ставк', 'форекс', 'накрутк']
-PROBLEM_KEYWORDS = ['не положили', 'забыли', 'проблема', 'жалоба', 'оператор', 'ошибка', 'не привезли', 'опаздывает', 'брак', 'соус', 'не то', 'холодное', 'испорчен']
-# ДОБАВИЛИ СЛОВА ДЛЯ ПОХВАЛЫ И ПОЖЕЛАНИЙ
-POSITIVE_KEYWORDS = ['спасибо', 'круто', 'супер', 'вкусно', 'огонь', 'класс', 'люблю', 'обожаю', 'молодцы', 'удачи', 'успехов', 'процветания', 'благодарю', 'отлично', 'лучшие']
+
+PROBLEM_KEYWORDS = [
+    'не положили', 'забыли', 'проблем', 'жалоб', 'оператор', 'человек', 'ошибк', 'не привез', 'опазд', 'брак', 
+    'соус', 'не то', 'холодн', 'испорч', 'остыл', 'ужас', 'плох', 'невкусн', 'отврат', 'долго', 'ждали', 
+    'претензи', 'исправ', 'вернит', 'деньг', 'кошмар', 'позор', 'разочаров', 'обман'
+]
+
+# СЛОВА-СОГЛАСИЯ (чтобы бот не шутил, когда клиент соглашается на замену)
+AGREEMENT_KEYWORDS = ['давайте', 'да', 'ок', 'окей', 'хорошо', 'согласен', 'согласна', 'принято', 'понял', 'поняла', 'договорились', 'жду']
 
 # ==============================
 # КЛАВИАТУРЫ
@@ -413,20 +420,17 @@ print("⏳ Начинаем слушать события...")
 while True:
     try:
         for event in longpoll.listen():
-            # Обработка нового подписчика
             if event.type == VkBotEventType.GROUP_JOIN:
                 new_user_id = event.object.user_id
                 print(f"👋 Новый подписчик! ID: {new_user_id}")
                 send_welcome_to_new_subscriber(new_user_id)
                 continue
 
-            # Обработка новых сообщений
             if event.type == VkBotEventType.MESSAGE_NEW:
                 message_obj = event.object.message
                 
                 if message_obj.get('out') == 1:
                     continue
-                
                 if message_obj.get('peer_id') != message_obj.get('from_id'):
                     continue
 
@@ -444,7 +448,6 @@ while True:
 
                 add_subscriber(user_id)
 
-                # Обработка ответа на сторис или стикера
                 if (has_story or has_sticker) and not msg:
                     vk_session.method('messages.send', {
                         'user_id': user_id,
@@ -479,8 +482,30 @@ while True:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': f'✅ Рассылка завершена!\n📨 Отправлено: {sent}\n❌ Ошибок: {failed}', 'random_id': 0})
                         continue
 
+                # --- ЖАЛОБЫ (ВЫСШИЙ ПРИОРИТЕТ) ---
+                if any(w in msg for w in PROBLEM_KEYWORDS):
+                    vk_session.method('messages.send', {'user_id': user_id, 'message': PROBLEM_RESPONSE, 'random_id': 0})
+                    vk_session.method('messages.send', {
+                        'user_id': ADMIN_ID, 
+                        'message': f'🚨 ВНИМАНИЕ! ЖАЛОБА от https://vk.com/id{user_id}!\n\nТекст: "{msg}"\n\nОтветь ему скорее!', 
+                        'random_id': 0
+                    })
+                    continue
+
+                # --- СОГЛАСИЯ (ТИПА "ДАВАЙТЕ", "ОК") ---
+                elif any(w in msg for w in AGREEMENT_KEYWORDS) and len(msg) < 15:
+                    # Если клиент просто соглашается, бот не шутит, а подтверждает
+                    vk_session.method('messages.send', {'user_id': user_id, 'message': AGREEMENT_RESPONSE, 'random_id': 0})
+                    # И присылает тебе уведомление, что клиент согласен
+                    vk_session.method('messages.send', {
+                        'user_id': ADMIN_ID, 
+                        'message': f'✅ Клиент https://vk.com/id{user_id} согласился!\n\nЕго сообщение: "{msg}"\n\nНе забудь ему написать!', 
+                        'random_id': 0
+                    })
+                    continue
+
                 # ОТПИСКА
-                if msg == '💔 отписаться' or 'отписаться' in msg or 'отписка' in msg:
+                elif msg == '💔 отписаться' or 'отписаться' in msg or 'отписка' in msg:
                     was_subscribed = is_subscribed(user_id)
                     if was_subscribed:
                         remove_subscriber(user_id)
@@ -489,18 +514,6 @@ while True:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': '💔 Извини, что мы больше не сможем тебе писать...\n\nТы был лучшим подписчиком! 🥺\n\nЕсли вдруг захочешь вернуться — просто напиши нам «Привет».\nМы будем ждать. 🐔❤️', 'keyboard': get_main_keyboard(), 'random_id': 0})
                     else:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': 'Хм, а ты и так не подписан на рассылку 🤔\nНо раз уж написал — держи кнопки! 👇', 'keyboard': get_main_keyboard(), 'random_id': 0})
-
-                # --- ЖАЛОБЫ (ВЫСОКИЙ ПРИОРИТЕТ) ---
-                elif any(w in msg for w in PROBLEM_KEYWORDS):
-                    vk_session.method('messages.send', {'user_id': user_id, 'message': PROBLEM_RESPONSE, 'random_id': 0})
-
-                # --- ПОХВАЛА И ПОЖЕЛАНИЯ (НОВОЕ) ---
-                elif any(w in msg for w in POSITIVE_KEYWORDS):
-                    vk_session.method('messages.send', {
-                        'user_id': user_id,
-                        'message': 'Ох, спасибо тебе огромное! 🥰 Нам очень приятно! Твои слова греют лучше нашей печи. Огонь! 🔥',
-                        'random_id': 0
-                    })
 
                 # --- ГРАФИК РАБОТЫ ---
                 elif any(w in msg for w in ['работаете', 'до скольки', 'во сколько', 'график', 'открыты', 'закрыты', 'обед']):
@@ -523,10 +536,8 @@ while True:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': f'{random.choice(HELLO_PHRASES)}\n\nКстати, {random.choice(COMPLIMENTS)}', 'keyboard': get_main_keyboard(), 'random_id': 0})
                 elif 'колесо' in msg or msg == '🎲 ещё раз' or 'фортуны' in msg or 'рандом' in msg or 'не знаю' in msg:
                     handle_fortune(user_id)
-                
                 elif msg == '🛒 где заказать' or 'как заказать' in msg or 'оформить заказ' in msg:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': 'Заказать наши вкусняшки можно так:\n👇 Выбирай удобный способ!', 'keyboard': get_inline_keyboard(), 'random_id': 0})
-                
                 elif msg == '😋 что вкуснее?' or 'вкусн' in msg or 'посовет' in msg:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': 'Если хочешь новое:\n1. Комбо курочка+подружка (1263 ₽) — взрыв курицы! 🍗\n2. Mac & Cheese Фрайс (419 ₽) — сыр, рожки и фри! 🧀\n3. Баскет Пэли мэни пакьяо (631 ₽)! 🥟\nОгонь! 🔥', 'random_id': 0})
                 elif msg == '🔥 что чаще берут?' or 'хит' in msg or 'популярн' in msg or 'берут' in msg:
@@ -538,6 +549,8 @@ while True:
                 elif msg == '😄 поднять настроение' or 'шутк' in msg or 'анекдот' in msg or 'комплимент' in msg or 'настроение' in msg:
                     text = random.choice(JOKES) if random.choice([True, False]) else random.choice(COMPLIMENTS)
                     vk_session.method('messages.send', {'user_id': user_id, 'message': f'{random.choice(MOOD_PHRASES)}\n\n{text}', 'keyboard': get_main_keyboard(), 'random_id': 0})
+                elif any(word in msg for word in ['спасибо', 'круто', 'супер', 'вкусно', 'огонь', 'класс', 'люблю', 'обожаю', 'молодцы']):
+                    vk_session.method('messages.send', {'user_id': user_id, 'message': 'Ох, спасибо! 🥰 Нам очень приятно! Огонь! 🔥', 'random_id': 0})
                 elif 'ролл' in msg:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': 'Роллы! 🌯\n«Цыпа» (378 ₽), «Армянский» (404 ₽).\nВсё тут: https://курлайк.рф', 'random_id': 0})
                 elif 'пицц' in msg:
@@ -547,7 +560,7 @@ while True:
                 elif 'крыл' in msg:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': 'Крылышки! 🍗\n5 шт — 465 ₽, 10 шт — 899 ₽, 15 шт — 1302 ₽.', 'random_id': 0})
                 
-                # ЕСЛИ БОТ НЕ ПОНЯЛ
+                # ЕСЛИ БОТ НЕ ПОНЯЛ (УМНАЯ ОБРАБОТКА)
                 else:
                     if len(msg) < 5:
                         vk_session.method('messages.send', {
@@ -556,11 +569,9 @@ while True:
                             'random_id': 0
                         })
                     elif len(msg) > 20:
-                        # Сделали этот ответ более вежливым
                         vk_session.method('messages.send', {
                             'user_id': user_id,
-                            'message': 'Ого, ты написал так много! 😳 Я пока не умею отвечать на такие сложные вопросы. Если это что-то важное — напиши менеджеру: 👉 https://vk.com/write58971558. А если хочешь кушать — жми кнопки! 👇',
-                            'keyboard': get_main_keyboard(),
+                            'message': 'Я пока не умею отвечать на такие сложные вопросы 😔. Пожалуйста, напиши нашему живому менеджеру: 👉 https://vk.com/write58971558',
                             'random_id': 0
                         })
                     else:

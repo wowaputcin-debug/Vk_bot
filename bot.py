@@ -313,12 +313,13 @@ WORK_KEYWORDS = ['вакан', 'устро', 'резюме', 'трудоустр
 PARTNERSHIP_KEYWORDS = ['сотруднич', 'партнер', 'партнёр', 'реклам', 'предложени', 'бартер', 'инвестиц', 'коллаб', 'продвижени', 'пиар']
 SPAM_KEYWORDS = ['крипт', 'биткоин', 'заработок', 'пассивный доход', 'трейдинг', 'казино', 'ставк', 'форекс', 'накрутк']
 
-# ЗНАЧИТЕЛЬНО РАСШИРЕННЫЙ СПИСОК ЖАЛОБ И РУГАТЕЛЬСТВ
+# ДОБАВЛЕНЫ НОВЫЕ СЛОВА
 PROBLEM_KEYWORDS = [
     'не положили', 'забыли', 'проблем', 'жалоб', 'оператор', 'человек', 'ошибк', 'не привез', 'опазд', 'брак', 
     'соус', 'не то', 'холодн', 'испорч', 'остыл', 'ужас', 'плох', 'невкусн', 'отврат', 'долго', 'ждали', 
     'претензи', 'исправ', 'вернит', 'деньг', 'кошмар', 'позор', 'разочаров', 'обман',
-    'не вкусно', 'не доставили', 'залуп', 'хуй', 'пизд', 'бля', 'говн', 'дерьм', 'наебал', 'кидалово'
+    'не вкусно', 'не вкусн', 'не доставили', 'залуп', 'хуй', 'пизд', 'бля', 'говн', 'дерьм', 'наебал', 'кидалово',
+    'подгор', 'горел'
 ]
 
 AGREEMENT_KEYWORDS = ['давайте', 'да', 'ок', 'окей', 'хорошо', 'согласен', 'согласна', 'принято', 'понял', 'поняла', 'договорились', 'жду']
@@ -491,21 +492,24 @@ while True:
                 # --- ЖАЛОБЫ (ВЫСШИЙ ПРИОРИТЕТ) ---
                 if any(w in msg for w in PROBLEM_KEYWORDS):
                     vk_session.method('messages.send', {'user_id': user_id, 'message': PROBLEM_RESPONSE, 'random_id': 0})
-                    vk_session.method('messages.send', {
-                        'user_id': ADMIN_ID, 
-                        'message': f'🚨 ВНИМАНИЕ! ЖАЛОБА от https://vk.com/id{user_id}!\n\nТекст: "{msg}"\n\nОтветь ему скорее!', 
-                        'random_id': 0
-                    })
+                    # Если это не админ, отправляем уведомление админу
+                    if user_id != ADMIN_ID:
+                        vk_session.method('messages.send', {
+                            'user_id': ADMIN_ID, 
+                            'message': f'🚨 ВНИМАНИЕ! ЖАЛОБА от https://vk.com/id{user_id}!\n\nТекст: "{msg}"\n\nОтветь ему скорее!', 
+                            'random_id': 0
+                        })
                     continue
 
                 # --- СОГЛАСИЯ (ТИПА "ДАВАЙТЕ", "ОК") ---
                 elif any(w in msg for w in AGREEMENT_KEYWORDS) and len(msg) < 15:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': AGREEMENT_RESPONSE, 'random_id': 0})
-                    vk_session.method('messages.send', {
-                        'user_id': ADMIN_ID, 
-                        'message': f'✅ Клиент https://vk.com/id{user_id} согласился!\n\nЕго сообщение: "{msg}"\n\nНе забудь ему написать!', 
-                        'random_id': 0
-                    })
+                    if user_id != ADMIN_ID:
+                        vk_session.method('messages.send', {
+                            'user_id': ADMIN_ID, 
+                            'message': f'✅ Клиент https://vk.com/id{user_id} согласился!\n\nЕго сообщение: "{msg}"\n\nНе забудь ему написать!', 
+                            'random_id': 0
+                        })
                     continue
 
                 # ОТПИСКА

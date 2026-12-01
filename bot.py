@@ -61,6 +61,27 @@ def save_json(path, data):
         print(f"Ошибка сохранения {path}: {e}")
 
 # ==============================
+# УВЕДОМЛЕНИЯ АДМИНУ (ТЕБЕ В ЛС)
+# ==============================
+def notify_admin(client_id, msg_text, reason):
+    """Отправляет уведомление админу о том, что клиенту нужна помощь."""
+    try:
+        admin_msg = (
+            f"🚨 **Нужна помощь клиенту!**\n\n"
+            f"👤 Клиент: [id{client_id}|Написать клиенту]\n"
+            f"📌 Причина: {reason}\n"
+            f"💬 Сообщение: «{msg_text}»\n\n"
+            f"👉 Ответить в ЛС: https://vk.com/write{client_id}"
+        )
+        vk_session.method('messages.send', {
+            'user_id': ADMIN_ID,
+            'message': admin_msg,
+            'random_id': 0
+        })
+    except Exception as e:
+        print(f"Не удалось отправить уведомление админу: {e}")
+
+# ==============================
 # ПРОМОКОДЫ
 # ==============================
 def load_promo_codes():
@@ -307,7 +328,6 @@ DELIVERY_RESPONSE = 'По вопросам доставки, изменения 
 
 WORK_KEYWORDS = ['вакан', 'устро', 'резюме', 'трудоустро', 'зарплат', 'подработ', 'повар', 'курьер', 'ищу работу']
 PARTNERSHIP_KEYWORDS = ['сотруднич', 'партнер', 'партнёр', 'реклам', 'предложени', 'бартер', 'инвестиц', 'коллаб', 'продвижени', 'пиар']
-# УБРАЛИ 'ставк', чтобы бот не тупил на слове "доставка"
 SPAM_KEYWORDS = ['крипт', 'биткоин', 'заработок', 'пассивный доход', 'трейдинг', 'казино', 'форекс', 'накрутк']
 PROBLEM_KEYWORDS = ['не положили', 'забыли', 'проблема', 'жалоба', 'оператор', 'человек', 'ошибка', 'не привезли', 'опаздывает', 'брак', 'соус', 'не то', 'холодное', 'испорчен']
 DELIVERY_KEYWORDS = ['доставк', 'перенести', 'курьер', 'когда привез', 'задержива', 'адрес']
@@ -489,13 +509,15 @@ while True:
                     else:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': 'Хм, а ты и так не подписан на рассылку 🤔\nНо раз уж написал — держи кнопки! 👇', 'keyboard': get_main_keyboard(), 'random_id': 0})
 
-                # --- ВОПРОСЫ ПРО ДОСТАВКУ (ВЫСОКИЙ ПРИОРИТЕТ) ---
+                # --- ВОПРОСЫ ПРО ДОСТАВКУ (С УВЕДОМЛЕНИЕМ АДМИНУ) ---
                 elif any(w in msg for w in DELIVERY_KEYWORDS):
                     vk_session.method('messages.send', {'user_id': user_id, 'message': DELIVERY_RESPONSE, 'random_id': 0})
+                    notify_admin(user_id, msg, "Вопрос по доставке")
 
-                # --- ПРОБЛЕМЫ С ЗАКАЗОМ И ЖАЛОБЫ ---
+                # --- ПРОБЛЕМЫ С ЗАКАЗОМ И ЖАЛОБЫ (С УВЕДОМЛЕНИЕМ АДМИНУ) ---
                 elif any(w in msg for w in PROBLEM_KEYWORDS):
                     vk_session.method('messages.send', {'user_id': user_id, 'message': PROBLEM_RESPONSE, 'random_id': 0})
+                    notify_admin(user_id, msg, "Жалоба / Проблема с заказом")
 
                 # --- ГРАФИК РАБОТЫ ---
                 elif any(w in msg for w in ['работаете', 'до скольки', 'во сколько', 'график', 'открыты', 'закрыты', 'обед']):

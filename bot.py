@@ -138,7 +138,6 @@ def broadcast(text):
         with open(UNSUB_FILE, 'r', encoding='utf-8') as f:
             unsubscribed = set(line.strip() for line in f if line.strip())
     subs = [uid for uid in subs if uid not in unsubscribed]
-    
     sent, failed = 0, 0
     for uid in subs:
         try:
@@ -151,10 +150,7 @@ def broadcast(text):
             sent += 1
         except Exception as e:
             failed += 1
-            err_str = str(e)
-            if '[901]' in err_str or '[936]' in err_str:
-                remove_subscriber(uid)
-                print(f"🗑 Удален недоступный пользователь: {uid}")
+            print(f"Ошибка отправки {uid}: {e}")
         time.sleep(0.05)
     return sent, failed
 
@@ -238,8 +234,7 @@ def send_welcome_to_new_subscriber(user_id):
         })
         print(f"Приветствие отправлено: {user_id}")
     except Exception as e:
-        if '[901]' not in str(e):
-            print(f"Не удалось отправить приветствие {user_id}: {e}")
+        print(f"Не удалось отправить приветствие {user_id}: {e}")
 
 # ==============================
 # СОСТОЯНИЕ ПОЛЬЗОВАТЕЛЯ (колесо)
@@ -306,23 +301,16 @@ MOOD_PHRASES = ["Держи позитив! 😄", "Лови заряд наст
 WORK_RESPONSE = 'Ого, ты хочешь к нам в команду? 🔥\n\nПо вопросам работы пиши сюда:\n👉 https://vk.com/write58971558'
 PARTNERSHIP_RESPONSE = 'Спасибо за предложение! 🤝\n\nПо вопросам сотрудничества и рекламы:\n👉 https://vk.com/write58971558'
 SPAM_RESPONSE = 'Ой, я бот и не разбираюсь в таких вопросах. 😅\n\nРеальные предложения — сюда:\n👉 https://vk.com/write58971558'
-PROBLEM_RESPONSE = 'Мне очень жаль, что так произошло! 😔\nЯ — автоматический помощник и не могу исправить ситуацию, но я уже передал твое сообщение менеджеру.\n\nПожалуйста, напиши ему напрямую (он ответит быстрее всего):\n👉 https://vk.com/write58971558\n\nОбещаем во всём разобраться и загладить вину! 🐔❤️'
-AGREEMENT_RESPONSE = 'Отлично! 🙌 Я передал ваше согласие менеджеру. Ожидайте, он скоро свяжется с вами и всё подтвердит. Спасибо за понимание! 🐔❤️'
+PROBLEM_RESPONSE = 'Ой, кажется, у тебя проблема с заказом! 😔\nПрости нас, пожалуйста. Я — всего лишь бот, и мне сложно разобраться в такой ситуации.\n\nПожалуйста, напиши нашему менеджеру напрямую, он всё решит в два счета:\n👉 https://vk.com/write58971558\n\nОбещаем во всём разобраться! 🐔❤️'
+# ОТВЕТ НА ВОПРОСЫ ПРО ДОСТАВКУ
+DELIVERY_RESPONSE = 'По вопросам доставки, изменения времени заказа или уточнения деталей, пожалуйста, напиши нашему менеджеру напрямую:\n👉 https://vk.com/write58971558\n\nОн быстро всё уточнит и поможет! 🚀'
 
 WORK_KEYWORDS = ['вакан', 'устро', 'резюме', 'трудоустро', 'зарплат', 'подработ', 'повар', 'курьер', 'ищу работу']
 PARTNERSHIP_KEYWORDS = ['сотруднич', 'партнер', 'партнёр', 'реклам', 'предложени', 'бартер', 'инвестиц', 'коллаб', 'продвижени', 'пиар']
-SPAM_KEYWORDS = ['крипт', 'биткоин', 'заработок', 'пассивный доход', 'трейдинг', 'казино', 'ставк', 'форекс', 'накрутк']
-
-# ДОБАВЛЕНЫ НОВЫЕ СЛОВА
-PROBLEM_KEYWORDS = [
-    'не положили', 'забыли', 'проблем', 'жалоб', 'оператор', 'человек', 'ошибк', 'не привез', 'опазд', 'брак', 
-    'соус', 'не то', 'холодн', 'испорч', 'остыл', 'ужас', 'плох', 'невкусн', 'отврат', 'долго', 'ждали', 
-    'претензи', 'исправ', 'вернит', 'деньг', 'кошмар', 'позор', 'разочаров', 'обман',
-    'не вкусно', 'не вкусн', 'не доставили', 'залуп', 'хуй', 'пизд', 'бля', 'говн', 'дерьм', 'наебал', 'кидалово',
-    'подгор', 'горел'
-]
-
-AGREEMENT_KEYWORDS = ['давайте', 'да', 'ок', 'окей', 'хорошо', 'согласен', 'согласна', 'принято', 'понял', 'поняла', 'договорились', 'жду']
+# УБРАЛИ 'ставк', чтобы бот не тупил на слове "доставка"
+SPAM_KEYWORDS = ['крипт', 'биткоин', 'заработок', 'пассивный доход', 'трейдинг', 'казино', 'форекс', 'накрутк']
+PROBLEM_KEYWORDS = ['не положили', 'забыли', 'проблема', 'жалоба', 'оператор', 'человек', 'ошибка', 'не привезли', 'опаздывает', 'брак', 'соус', 'не то', 'холодное', 'испорчен']
+DELIVERY_KEYWORDS = ['доставк', 'перенести', 'курьер', 'когда привез', 'задержива', 'адрес']
 
 # ==============================
 # КЛАВИАТУРЫ
@@ -438,6 +426,7 @@ while True:
                 
                 if message_obj.get('out') == 1:
                     continue
+                
                 if message_obj.get('peer_id') != message_obj.get('from_id'):
                     continue
 
@@ -489,31 +478,8 @@ while True:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': f'✅ Рассылка завершена!\n📨 Отправлено: {sent}\n❌ Ошибок: {failed}', 'random_id': 0})
                         continue
 
-                # --- ЖАЛОБЫ (ВЫСШИЙ ПРИОРИТЕТ) ---
-                if any(w in msg for w in PROBLEM_KEYWORDS):
-                    vk_session.method('messages.send', {'user_id': user_id, 'message': PROBLEM_RESPONSE, 'random_id': 0})
-                    # Если это не админ, отправляем уведомление админу
-                    if user_id != ADMIN_ID:
-                        vk_session.method('messages.send', {
-                            'user_id': ADMIN_ID, 
-                            'message': f'🚨 ВНИМАНИЕ! ЖАЛОБА от https://vk.com/id{user_id}!\n\nТекст: "{msg}"\n\nОтветь ему скорее!', 
-                            'random_id': 0
-                        })
-                    continue
-
-                # --- СОГЛАСИЯ (ТИПА "ДАВАЙТЕ", "ОК") ---
-                elif any(w in msg for w in AGREEMENT_KEYWORDS) and len(msg) < 15:
-                    vk_session.method('messages.send', {'user_id': user_id, 'message': AGREEMENT_RESPONSE, 'random_id': 0})
-                    if user_id != ADMIN_ID:
-                        vk_session.method('messages.send', {
-                            'user_id': ADMIN_ID, 
-                            'message': f'✅ Клиент https://vk.com/id{user_id} согласился!\n\nЕго сообщение: "{msg}"\n\nНе забудь ему написать!', 
-                            'random_id': 0
-                        })
-                    continue
-
                 # ОТПИСКА
-                elif msg == '💔 отписаться' or 'отписаться' in msg or 'отписка' in msg:
+                if msg == '💔 отписаться' or 'отписаться' in msg or 'отписка' in msg:
                     was_subscribed = is_subscribed(user_id)
                     if was_subscribed:
                         remove_subscriber(user_id)
@@ -522,6 +488,14 @@ while True:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': '💔 Извини, что мы больше не сможем тебе писать...\n\nТы был лучшим подписчиком! 🥺\n\nЕсли вдруг захочешь вернуться — просто напиши нам «Привет».\nМы будем ждать. 🐔❤️', 'keyboard': get_main_keyboard(), 'random_id': 0})
                     else:
                         vk_session.method('messages.send', {'user_id': user_id, 'message': 'Хм, а ты и так не подписан на рассылку 🤔\nНо раз уж написал — держи кнопки! 👇', 'keyboard': get_main_keyboard(), 'random_id': 0})
+
+                # --- ВОПРОСЫ ПРО ДОСТАВКУ (ВЫСОКИЙ ПРИОРИТЕТ) ---
+                elif any(w in msg for w in DELIVERY_KEYWORDS):
+                    vk_session.method('messages.send', {'user_id': user_id, 'message': DELIVERY_RESPONSE, 'random_id': 0})
+
+                # --- ПРОБЛЕМЫ С ЗАКАЗОМ И ЖАЛОБЫ ---
+                elif any(w in msg for w in PROBLEM_KEYWORDS):
+                    vk_session.method('messages.send', {'user_id': user_id, 'message': PROBLEM_RESPONSE, 'random_id': 0})
 
                 # --- ГРАФИК РАБОТЫ ---
                 elif any(w in msg for w in ['работаете', 'до скольки', 'во сколько', 'график', 'открыты', 'закрыты', 'обед']):
@@ -568,7 +542,7 @@ while True:
                 elif 'крыл' in msg:
                     vk_session.method('messages.send', {'user_id': user_id, 'message': 'Крылышки! 🍗\n5 шт — 465 ₽, 10 шт — 899 ₽, 15 шт — 1302 ₽.', 'random_id': 0})
                 
-                # ЕСЛИ БОТ НЕ ПОНЯЛ (УМНАЯ ОБРАБОТКА)
+                # ЕСЛИ БОТ НЕ ПОНЯЛ
                 else:
                     if len(msg) < 5:
                         vk_session.method('messages.send', {
